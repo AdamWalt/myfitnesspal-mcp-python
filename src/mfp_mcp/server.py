@@ -827,6 +827,21 @@ def format_exercise(exercise) -> Dict[str, Any]:
     return {"name": exercise.name, "entries": entries}
 
 
+def _exercise_energy_totals(exercises: list[dict]) -> tuple[float | None, float | None]:
+    """Return logged energy in kcal and kJ, rounding after summing each unit."""
+    kcal = kj = 0
+    for exercise in exercises:
+        for entry in exercise["entries"]:
+            metrics = entry.get("nutrition_information") or {}
+            if metrics.get("calories burned") is not None:
+                kcal += metrics["calories burned"]
+            elif metrics.get("kilojoules burned") is not None:
+                kj += metrics["kilojoules burned"]
+            else:
+                return None, None
+    return round(kcal + kj / _KJ_PER_KCAL, 3), round(kj + kcal * _KJ_PER_KCAL, 3)
+
+
 def ordered_dict_to_dict(od: OrderedDict) -> Dict[str, Any]:
     """
     Convert OrderedDict with date keys to regular dict with string keys.
@@ -2695,7 +2710,9 @@ async def mfp_get_exercises(params: GetExercisesInput) -> str:
             - response_format (str): 'markdown' or 'json'
 
     Returns:
-        str: List of exercises with details and calories burned
+        str: Exercises with original entry details, total_calories_burned (kcal)
+            and total_kilojoules_burned (kJ). An empty log totals zero. Totals
+            are null if any parsed entry omits its energy.
     """
     try:
         client = get_mfp_client()
@@ -2707,16 +2724,9 @@ async def mfp_get_exercises(params: GetExercisesInput) -> str:
         for exercise in day.exercises:
             data["exercises"].append(format_exercise(exercise))
 
-        # Calculate total calories burned
-        total_burned = 0
-        for ex in data["exercises"]:
-            for entry in ex.get("entries", []):
-                if "nutrition_information" in entry:
-                    total_burned += entry["nutrition_information"].get(
-                        "calories burned", 0
-                    )
-
-        data["total_calories_burned"] = total_burned
+        kcal, kj = _exercise_energy_totals(data["exercises"])
+        data["total_calories_burned"] = kcal
+        data["total_kilojoules_burned"] = kj
 
         return format_response(
             data, params.response_format, f"Exercise Log for {target_date}"

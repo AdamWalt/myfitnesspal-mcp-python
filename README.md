@@ -794,7 +794,9 @@ Log a body measurement for today.
 - `value` (required): Numeric value
 
 ### mfp_get_exercises
-Get exercise log for a date.
+Get the exercise log for a date. `total_calories_burned` is in kcal and
+`total_kilojoules_burned` is in kJ. An empty log totals zero. If a parsed
+entry has no energy value, both totals are `null`.
 - `date` (optional): YYYY-MM-DD (default today)
 - `response_format`: "markdown" or "json"
 
